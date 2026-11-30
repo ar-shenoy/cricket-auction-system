@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
+const { isDbEnabled, loadAllInto, saveAll } = require('./store_supabase_io');
 
 const DATA_FILE = path.join(__dirname, 'db.json');
 const DEFAULT_ORG_ID = 'org-default';
@@ -120,8 +121,30 @@ function saveData(data) {
 let db = loadData();
 saveData(db);
 
+if (isDbEnabled()) {
+  loadAllInto(db).then((ok) => {
+    if (ok) {
+      const hasDev = (db.users || []).some(u => (u.email || '').toLowerCase() === 'developer@auction.com');
+      if (!hasDev) {
+        db.users = db.users || [];
+        db.users.push(JSON.parse(JSON.stringify(PLATFORM_DEVELOPER)));
+      }
+      if (!(db.organizations || []).length) {
+        db.organizations = JSON.parse(JSON.stringify(defaultData.organizations));
+      }
+      console.log('[store] Using Supabase backend');
+      saveAll(db);
+    } else {
+      console.warn('[store] Supabase load failed — using file');
+    }
+  }).catch((e) => console.error('[store] boot', e.message));
+} else {
+  console.log('[store] File mode — set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY to use Postgres');
+}
+
 function persist() {
   saveData(db);
+  if (isDbEnabled()) saveAll(db);
 }
 
 function byOrg(arr, orgId) {
@@ -131,6 +154,7 @@ function byOrg(arr, orgId) {
 
 module.exports = {
   DEFAULT_ORG_ID,
+  isDbEnabled,
   getData: () => db,
   setData: (newData) => {
     db = newData;
@@ -233,6 +257,13 @@ module.exports = {
     db.bids.push(bid);
     persist();
     return bid;
+  },
+  removeBid: (id) => {
+    const idx = db.bids.findIndex(b => b.id === id);
+    if (idx === -1) return false;
+    db.bids.splice(idx, 1);
+    persist();
+    return true;
   },
   addSoldPlayer: (row) => {
     row.id = row.id || uuidv4();
