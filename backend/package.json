@@ -1,13 +1,14 @@
 {
   "name": "cricket-auction-backend",
   "version": "1.0.0",
-  "description": "Lightweight Cricket Auction System - Backend",
+  "description": "Cricket Auction System Backend",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "csv-parser": "^3.0.0",
